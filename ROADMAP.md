@@ -6,7 +6,8 @@ on the `next` branch and tried in the preview app before release (see
 
 ## Working on (in `next`)
 
-Nothing yet. New ideas start here.
+Slowly working on the coolest shit. 
+No deadlines, no promises—just vibes. 
 
 ## Planned
 
