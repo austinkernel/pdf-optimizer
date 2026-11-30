@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Disclosure } from "./Disclosure";
 import { PROFILES } from "../engine/profiles";
 import type { ImageDecision, OptimizeResult } from "../engine/types";
@@ -14,6 +14,39 @@ const DECISION_LABEL: Record<ImageDecision, string> = {
   "kept-tiny": "Kept: too small to matter",
   "kept-profile": "Kept: lossless profile",
 };
+
+function prefersReducedMotion(): boolean {
+  try {
+    return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Animates a number from `from` to `to` over `ms` (ease-out), for the size
+ * drop on the results screen. Jumps straight to `to` when reduced motion is on.
+ */
+export function useCountTo(from: number, to: number, ms = 400): number {
+  const [value, setValue] = useState(() => (prefersReducedMotion() ? to : from));
+  useEffect(() => {
+    if (prefersReducedMotion() || from === to) {
+      setValue(to);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setValue(from + (to - from) * eased);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [from, to, ms]);
+  return value;
+}
 
 /** Whether this browser can hand a PDF to the system share sheet (iPhone, Android). */
 function canShareFiles(): boolean {
@@ -31,6 +64,7 @@ export function ResultsView({
   pageRequests,
   onAnotherProfile,
   onNewFile,
+  onSaved,
 }: {
   result: OptimizeResult;
   blob: Blob;
@@ -38,6 +72,8 @@ export function ResultsView({
   pageRequests: number;
   onAnotherProfile: () => void;
   onNewFile: () => void;
+  /** Called once per result when the compressed copy is actually saved or shared, with the bytes saved. */
+  onSaved?: (bytes: number) => void;
 }) {
   const [name, setName] = useState(() => outputName(originalName));
   const [shareError, setShareError] = useState<string | null>(null);
@@ -53,6 +89,13 @@ export function ResultsView({
   const canSave = result.verified || confirmUnverified;
   const passed = result.verification.filter((c) => c.ok).length;
   const total = result.verification.length;
+  const shownSize = useCountTo(result.inputBytes, result.outputBytes);
+  const counted = useRef(false);
+  const countSave = () => {
+    if (counted.current || saved <= 0) return;
+    counted.current = true;
+    onSaved?.(saved);
+  };
 
   const download = () => {
     const url = URL.createObjectURL(blob);
@@ -63,6 +106,7 @@ export function ResultsView({
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    countSave();
   };
 
   const share = async () => {
@@ -72,6 +116,7 @@ export function ResultsView({
       // Files only. Adding title/text makes iOS share a second, text item,
       // and "Save to Files" then saves a .txt with the file name instead of (or beside) the PDF.
       await navigator.share({ files: [file] });
+      countSave();
     } catch (e) {
       if ((e as Error).name !== "AbortError") setShareError(`Sharing failed (${(e as Error).message}). Use Download under "More" instead.`);
     }
@@ -80,10 +125,13 @@ export function ResultsView({
   return (
     <>
       <div className="hero">
-        <div className={`hero-number${meaningful ? "" : " muted"}`}>{meaningful ? `−${percent(fraction)}` : "No reduction"}</div>
-        <div className="hero-sub">
-          {formatBytes(result.inputBytes)} → <strong>{formatBytes(result.outputBytes)}</strong>
+        <div className="hero-size" aria-label={`Compressed size ${formatBytes(result.outputBytes)}`}>
+          {formatBytes(Math.round(shownSize))}
         </div>
+        <div className="hero-sub">
+          from <span className="hero-from">{formatBytes(result.inputBytes)}</span>
+        </div>
+        <div className={`hero-number pop${meaningful ? "" : " muted"}`}>{meaningful ? `−${percent(fraction)}` : "No reduction"}</div>
         <div className="hero-meta">
           {profile.label} · {formatMs(result.elapsedMs)}
           {result.searchableOutput ? " · searchable text kept" : ""}

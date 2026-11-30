@@ -298,3 +298,170 @@ button { font: inherit; }
 .sample-stats { font-size: 14px; padding: 0 4px; }
 .sample-nav { display: flex; gap: 8px; }
 .sample-nav .btn { min-height: 44px; padding: 8px; font-size: 15px; }
+
+/* ===================== Visual polish ===================== */
+
+/* Sticky frosted top bar. The safe-area padding lives here, so scrolled content
+   passes under translucent chrome instead of behind the status bar. */
+.app { padding-top: 0; }
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  padding-top: env(safe-area-inset-top);
+  background: color-mix(in srgb, var(--bg) 94%, transparent); /* fallback without blur */
+  border-bottom: 0.5px solid color-mix(in srgb, var(--sep) 70%, transparent);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .topbar {
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+}
+.topbar .header { padding: 8px 20px 10px; align-items: center; }
+.topbar .header h1 { font-size: 28px; }
+
+/* Sticky Compress bar: solid base with a soft fade above it, so cards fade out
+   instead of being cut off. */
+.sticky-actions {
+  background: var(--bg);
+  margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px;
+  z-index: 5;
+}
+.sticky-actions::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 40px; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent), var(--bg));
+}
+
+/* Compact document hero with a storage breakdown bar */
+.doc-hero { background: var(--card); border-radius: 16px; padding: 16px; margin-top: 14px; }
+.doc-hero-name { display: block; font-weight: 600; font-size: 17px; }
+.doc-hero-stats { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; flex-wrap: wrap; }
+.doc-hero-size { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.doc-hero-meta { color: var(--text-2); font-size: 15px; }
+.storage-bar {
+  display: flex; gap: 2px; height: 10px; margin-top: 12px; border-radius: 5px; overflow: hidden;
+  background: var(--fill);
+}
+.seg { display: block; height: 100%; }
+.seg-color { background: var(--accent); }
+.seg-gray { background: color-mix(in srgb, var(--accent) 55%, var(--card)); }
+.seg-otherImages { background: color-mix(in srgb, var(--accent) 30%, var(--card)); }
+.seg-bilevel { background: color-mix(in srgb, var(--text) 70%, var(--card)); }
+.seg-structure { background: color-mix(in srgb, var(--text) 22%, var(--card)); }
+.storage-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; padding: 0; font-size: 13px; color: var(--text-2); }
+.storage-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.storage-legend .dot { width: 8px; height: 8px; border-radius: 4px; display: inline-block; }
+.legend-pct { color: var(--text); font-variant-numeric: tabular-nums; }
+.sub-title {
+  font-size: 13px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em;
+  color: var(--text-2); margin: 16px 16px 6px;
+}
+.disclosure-summary.warn { color: var(--orange); font-weight: 600; }
+.warn-list { margin: 0; padding: 4px 16px 4px 34px; font-size: 14px; }
+.warn-list li { margin: 4px 0; }
+
+/* Home: ambient glow behind the icon, offline pill, savings counter */
+.home-icon { position: relative; }
+.home-glow {
+  position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; transform: translate(-50%, -50%);
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle,
+    color-mix(in srgb, var(--accent) 34%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 10%, transparent) 45%,
+    transparent 70%);
+}
+.home-icon img { position: relative; }
+.badge-row { display: flex; justify-content: center; margin-top: -2px; }
+.pill-badge {
+  font-size: 13px; font-weight: 600; letter-spacing: 0.02em; padding: 5px 12px; border-radius: 999px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  border: 0.5px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.saved-total { text-align: center; margin: -6px 0 0; color: var(--text-2); font-size: 15px; }
+.saved-total strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.small-link { font-size: 15px; margin-left: 8px; padding: 0 4px; }
+
+/* Processing: gentle squish on the icon, shimmer on the progress bar */
+.squish { display: flex; justify-content: center; }
+.squish img { border-radius: 16px; box-shadow: 0 6px 18px #0002; animation: squish 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes squish {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.05, 0.9); }
+}
+.progress-fill.shimmer {
+  background-color: var(--accent);
+  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--card) 45%, transparent), transparent);
+  background-size: 60% 100%; background-repeat: no-repeat;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: -60% 0; }
+  to { background-position: 160% 0; }
+}
+
+/* Results: counting size and a pop-in percentage badge */
+.hero-size { font-size: 52px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hero-from { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text) 40%, transparent); }
+.hero-number {
+  display: inline-block; margin-top: 8px; padding: 4px 14px; border-radius: 999px;
+  font-size: 20px; background: color-mix(in srgb, var(--green) 15%, transparent);
+}
+.hero-number.muted { background: var(--fill); font-size: 17px; }
+.pop { animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 0.32s both; }
+@keyframes pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Sample viewer: page fitted by aspect ratio, centred on a soft backdrop */
+.sample-controls { flex-wrap: wrap; }
+.sample-controls .segmented:not(.small) { flex: 1 1 100%; }
+.sample-scroll { display: flex; background: color-mix(in srgb, var(--text) 6%, var(--bg)); }
+.sample-scroll img { margin: auto; flex: 0 0 auto; background: #fff; box-shadow: 0 2px 10px #0002; }
+
+/* Swipe curtain */
+.curtain {
+  position: relative; flex: 1; min-width: 0; border-radius: 10px; overflow: hidden;
+  background: color-mix(in srgb, var(--text) 6%, var(--bg));
+}
+.curtain-scroll { position: absolute; inset: 0; overflow: auto; display: flex; -webkit-overflow-scrolling: touch; }
+.curtain-stage { position: relative; margin: auto; flex: 0 0 auto; background: #fff; box-shadow: 0 2px 12px #0002; }
+.curtain-stage img {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.curtain-drag-surface { position: absolute; inset: 0; z-index: 1; touch-action: none; cursor: ew-resize; }
+.curtain-handle {
+  position: absolute; top: 0; bottom: 0; z-index: 2; width: 48px; transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; touch-action: none; cursor: ew-resize; outline: none;
+}
+.curtain-line {
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%);
+  background: #fff; box-shadow: 0 0 0 0.5px #0005, 0 0 6px #0003;
+}
+.curtain-knob {
+  position: relative; width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center;
+  background: var(--card); color: var(--accent); border: 2px solid var(--accent);
+  font-weight: 700; font-size: 14px; letter-spacing: 1px; box-shadow: 0 2px 8px #0004;
+}
+.curtain-handle:focus-visible .curtain-knob { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+.curtain-tag {
+  position: absolute; top: 8px; z-index: 3; pointer-events: none;
+  font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: #000a; color: #fff;
+}
+.curtain-tag.left { left: 8px; }
+.curtain-tag.right { right: 8px; }
+
+/* Respect "Reduce Motion" everywhere */
+@media (prefers-reduced-motion: reduce) {
+  .squish img, .progress-fill.shimmer, .pop { animation: none !important; }
+  .pop { opacity: 1; transform: none; }
+  .progress-fill { transition: none; }
+}
+
+/* Disclosure rows: title stays on one line, long summaries are trimmed */
+.disclosure-title { white-space: nowrap; flex: 0 0 auto; }
+.disclosure-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keep the title on one line next to "Done" (the preview's longer name included) */
+.topbar .header h1 { font-size: clamp(22px, 6.6vw, 28px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

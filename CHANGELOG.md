@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+### Added
+- **Frosted sticky top bar** (blur + translucent background, safe-area
+  padding), so scrolled content never sits behind the status bar.
+- **Fade above the sticky Compress bar**, so cards fade out instead of being
+  cut off.
+- **Compact document hero** on the loaded-document screen: name, size, page
+  and image count, and a colour-coded storage bar with legend (colour /
+  grayscale / B&W images vs text & structure, from data already measured
+  during analysis).
+- **"Document details" drawer** holding page size, scanned pages, PDF
+  version, image details and text & features. "Before you compress" notes
+  are a slim drawer that opens by itself for signatures, encryption or
+  JavaScript.
+- **Swipe curtain** in the sample preview, now the default view: a draggable
+  before/after divider over one page. Drag anywhere at Fit, or the handle
+  when zoomed, so the page can still be panned; arrow keys move it too.
+  Pages are fitted by their real aspect ratio in every view (no empty white
+  bands), and 2×/4× zoom doubles or quadruples the fitted page.
+- **Home screen**: ambient glow behind the icon (theme accent), a
+  "100% Offline · On-Device" badge, and an **on-device savings counter**. It
+  counts once per result, when a compressed copy is actually saved or
+  shared, and is stored as a single number in localStorage, separately for
+  the live and preview apps. It can be reset in App info.
+- **Motion**: gentle squish on the icon while compressing, a shimmer on the
+  progress bar, a ~400 ms count-down from the original to the compressed
+  size, and a pop-in percentage badge. All are disabled under
+  `prefers-reduced-motion: reduce`.
+### Changed
+- Results hero: the compressed size is the headline, with the original
+  struck through and the percentage as a badge.
+- Privacy note in App info now says exactly what is kept on the device:
+  the chosen profile and the space-saved total, never documents.
+### Tests
+- Unit: storage composition (sums, empty segments, clamping, other
+  colour spaces) and savings counter (accumulate, invalid values, per-app
+  keys, reset, blocked or corrupt storage).
+- e2e 59/59 on iPhone and Pixel 7 profiles:
+  - sticky frosted top bar; offline pill; savings counter after a save,
+    and reset;
+  - hero + storage bar; details drawer; profiles above the fold; Compress
+    fade;
+  - swipe curtain default, aspect-ratio fit, divider drag, side-by-side
+    still available, 2× zoom;
+  - count-down final value, badge animation, Reduce Motion.
+
 ## 0.5.0: sample preview, passwords, Android share
 ### Added
 - **Sample preview** ("Preview a sample page"): compresses one page on a

@@ -27,8 +27,10 @@ Background and measurements:
 - The Content Security Policy (`connect-src 'self'`) blocks connections to
   other servers. The app counts network requests during processing (page
   and worker), and the e2e test asserts zero.
-- No analytics, tracking, accounts or cookies. Only the chosen profile is
-  remembered (`localStorage`).
+- No analytics, tracking, accounts or cookies. Only two things are kept in
+  `localStorage`: the chosen profile, and a running total of bytes saved
+  (one number per app, counted when a compressed copy is saved or shared;
+  resettable in App info). No document data is ever stored.
 - Passwords for protected PDFs live only in memory for the current file. By
   default the output keeps the original encryption and password; the
   "Keep the password" switch off saves it with MuPDF's `decrypt`.
@@ -58,6 +60,8 @@ src/
   install.ts         install help (Android install prompt, iPhone instructions)
   share.ts           picks up a PDF shared from another app (Android share target)
   diagnostics.ts     structure-only diagnostics report
+  composition.ts     storage-bar breakdown (image classes vs text & structure)
+  savings.ts         on-device "space saved" total (localStorage, per app)
 build/precache-sw.ts build-time generated precache service worker (no runtime caching)
 build/app-identity.ts live vs preview app name, icons, colours and manifest
 test/                Vitest suite with synthetic scan fixtures (no real documents)

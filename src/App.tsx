@@ -14,6 +14,7 @@ import { SampleViewer } from "./components/SampleViewer";
 import { PasswordView } from "./components/PasswordView";
 import { promptInstall, subscribeInstall, type InstallState } from "./install";
 import { takeSharedFile } from "./share";
+import { addSaved, resetSaved, subscribeSaved } from "./savings";
 import { buildDiagnostics } from "./diagnostics";
 
 type Stage =
@@ -104,6 +105,8 @@ export default function App() {
   const [password, setPassword] = useState<string | undefined>(undefined);
   const [keepPassword, setKeepPassword] = useState(true);
   const [sampleOpen, setSampleOpen] = useState(false);
+  const [savedTotal, setSavedTotal] = useState(0);
+  useEffect(() => subscribeSaved(setSavedTotal), []);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => subscribePwa(setPwa), []);
@@ -192,20 +195,23 @@ export default function App() {
 
   return (
     <div className="app">
-      {IS_PREVIEW && (
-        <div className="preview-banner" role="note">
-          PREVIEW: a test build of upcoming changes. Not your live app.
-        </div>
-      )}
       {diagnostics !== null && <DiagnosticsDialog text={diagnostics} onClose={() => setDiagnostics(null)} />}
-      <header className="header">
-        <h1>{IS_PREVIEW ? "PDF Optimizer Preview" : "PDF Optimizer"}</h1>
-        {stage.kind !== "home" && stage.kind !== "processing" && stage.kind !== "analyzing" && (
-          <button type="button" className="btn-link" onClick={() => setStage({ kind: "home" })}>
-            Done
-          </button>
+      {/* Sticky frosted top bar: content scrolls underneath, never behind the status bar. */}
+      <div className="topbar">
+        {IS_PREVIEW && (
+          <div className="preview-banner" role="note">
+            PREVIEW: a test build of upcoming changes. Not your live app.
+          </div>
         )}
-      </header>
+        <header className="header">
+          <h1>{IS_PREVIEW ? "PDF Optimizer Preview" : "PDF Optimizer"}</h1>
+          {stage.kind !== "home" && stage.kind !== "processing" && stage.kind !== "analyzing" && (
+            <button type="button" className="btn-link" onClick={() => setStage({ kind: "home" })}>
+              Done
+            </button>
+          )}
+        </header>
+      </div>
 
       <input
         ref={fileInput}
@@ -223,8 +229,17 @@ export default function App() {
         {stage.kind === "home" && (
           <div className="home">
             <div className="home-icon" aria-hidden="true">
+              <span className="home-glow" />
               <img src={IS_PREVIEW ? "./preview-icon-192.png" : "./icon-192.png"} alt="" width={96} height={96} />
             </div>
+            <div className="badge-row">
+              <span className="pill-badge">100% Offline · On-Device</span>
+            </div>
+            {savedTotal > 0 && (
+              <p className="saved-total" aria-live="polite">
+                <strong>{formatBytes(savedTotal)}</strong> saved on this device
+              </p>
+            )}
             <p className="home-lead">Shrink scanned PDFs without losing quality, searchable text or bookmarks.</p>
             <button type="button" className="btn btn-primary btn-large" onClick={pickFile}>
               Choose PDF
@@ -302,7 +317,14 @@ export default function App() {
         )}
 
         {stage.kind === "processing" && (
-          <ProcessingView title={`Compressing ${stage.file.name}`} progress={stage.progress} mode="optimize" startedAt={stage.startedAt} onCancel={cancel} />
+          <ProcessingView
+            title={`Compressing ${stage.file.name}`}
+            progress={stage.progress}
+            mode="optimize"
+            startedAt={stage.startedAt}
+            onCancel={cancel}
+            icon={IS_PREVIEW ? "./preview-icon-192.png" : "./icon-192.png"}
+          />
         )}
 
         {stage.kind === "done" && (
@@ -313,6 +335,7 @@ export default function App() {
             pageRequests={stage.pageRequests}
             onAnotherProfile={() => setStage({ kind: "ready", file: stage.file, report: stage.report })}
             onNewFile={pickFile}
+            onSaved={(bytes) => addSaved(bytes)}
           />
         )}
 
@@ -386,12 +409,24 @@ export default function App() {
                 </span>
               </div>
               <div className="row"><span className="row-label">Page requests since launch</span><span className="row-value">{pageRequestCount()}</span></div>
+              <div className="row">
+                <span className="row-label">Space saved on this device</span>
+                <span className="row-value">
+                  {formatBytes(savedTotal)}
+                  {savedTotal > 0 && (
+                    <button type="button" className="btn-link small-link" onClick={() => resetSaved()}>
+                      Reset
+                    </button>
+                  )}
+                </span>
+              </div>
               <div className="row"><span className="row-label">Build</span><span className="row-value">{pwa.offline.version ?? "n/a"}</span></div>
               <div className="row"><span className="row-label">Engine</span><span className="row-value">MuPDF 1.28 + mozjpeg (WebAssembly)</span></div>
             </div>
             <p className="footnote">
               The page's security policy blocks connections to any other server. Your PDF is read into memory, processed
-              in a background worker, and released when you leave the result. Nothing is stored. The original file is
+              in a background worker, and released when you leave the result. No documents are stored: the only things kept
+              on this device are your chosen profile and the total space saved. The original file is
               never modified. "Page requests" counts loads of the app's own files and should not grow while processing.
               Licensed AGPL-3.0. <a href={SOURCE_URL} target="_blank" rel="noreferrer">Source code</a>.
             </p>
