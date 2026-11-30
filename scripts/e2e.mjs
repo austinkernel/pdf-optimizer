@@ -95,6 +95,33 @@ try {
     const ok = isAndroid ? /Install app|Add to Home screen/.test(hint) : /Add to Home Screen/.test(hint);
     check(`install help for ${isAndroid ? "Android" : "iPhone"} shown in browser`, ok, hint.replace(/\s+/g, " ").trim());
   }
+  check("home: offline pill badge", (await page.locator(".pill-badge").innerText()).includes("100% Offline"));
+  check("home: ambient glow behind the icon", (await page.locator(".home-glow").count()) === 1);
+  check("home: no savings line before anything was saved", (await page.locator(".saved-total").count()) === 0);
+  {
+    const bar = await page.locator(".topbar").evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { position: cs.position, blur: cs.backdropFilter || cs.webkitBackdropFilter || "" };
+    });
+    check("top bar is sticky and frosted", bar.position === "sticky" && bar.blur.includes("blur"), JSON.stringify(bar));
+  }
+
+  // Loaded-document screen: compact hero, storage bar, details drawer, profiles above the fold.
+  {
+    await page.locator('input[type="file"]').setInputFiles(small);
+    await page.getByRole("button", { name: "Compress" }).waitFor({ timeout: 60_000 });
+    check("analysis: hero shows name and size", (await page.locator(".doc-hero-name").innerText()).includes("scan-color.pdf") && /MB/.test(await page.locator(".doc-hero-size").innerText()));
+    const segs = await page.locator(".storage-bar .seg").count();
+    const legend = await page.locator(".storage-legend").innerText();
+    check("analysis: storage bar with legend", segs >= 1 && /Color images/.test(legend), legend.replace(/\s+/g, " "));
+    check("analysis: detailed rows tucked into 'Document details'", (await page.locator("details.disclosure summary", { hasText: "Document details" }).count()) === 1 && !(await page.getByText("PDF version").isVisible()));
+    const first = await page.getByRole("radio", { name: /Lossless/ }).first().boundingBox();
+    const vh = page.viewportSize().height;
+    check("analysis: profile cards visible above the fold", !!first && first.y + first.height <= vh, `first card bottom ${first ? Math.round(first.y + first.height) : "?"} / viewport ${vh}`);
+    const fade = await page.locator(".sticky-actions").evaluate((el) => getComputedStyle(el, "::before").backgroundImage);
+    check("analysis: fade above the sticky Compress bar", fade.includes("gradient"), fade.slice(0, 60));
+    await page.getByRole("button", { name: "Done" }).click();
+  }
 
   // Wait for the service worker to install and precache everything.
   await page.evaluate(async () => {
@@ -123,6 +150,18 @@ try {
     check("save button visible on first screen", !!box && box.y + box.height <= vh, `button bottom ${box ? Math.round(box.y + box.height) : "?"} / viewport ${vh}`);
   }
   check("compression reports a real reduction", /^−\d/.test(hero), hero);
+  {
+    await page.waitForTimeout(700); // count-down is ~400 ms
+    const shown = await page.locator(".hero-size").innerText();
+    const label = await page.locator(".hero-size").getAttribute("aria-label");
+    check("results: size counts down to the compressed size", label === `Compressed size ${shown}`, `${shown} / ${label}`);
+    const anim = await page.locator(".hero-number").evaluate((el) => getComputedStyle(el).animationName);
+    check("results: percentage badge animates in", anim === "pop", anim);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const reduced = await page.locator(".hero-number").evaluate((el) => getComputedStyle(el).animationName);
+    check("results: animations off with Reduce Motion", reduced === "none", reduced);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  }
   check("all verification checks pass in the browser", statuses.length > 5 && statuses.every((s) => s === "✓"), `${statuses.length} checks`);
   check("no network requests during processing", requestsDuringJob.length === 0, requestsDuringJob.join(", "));
   const foot = await page.locator("p.footnote", { hasText: "Network requests during processing" }).textContent();
@@ -165,6 +204,14 @@ try {
   // Sample preview: one page compressed and shown next to the original, fully offline-capable.
   {
     await page.getByRole("button", { name: "Done" }).click();
+    // Savings counter: the download above saved space, counted once, on this device only.
+    const savedLine = page.locator(".saved-total");
+    check("home: savings counter appears after saving a result", (await savedLine.count()) === 1 && /MB saved on this device/.test(await savedLine.innerText()), (await savedLine.innerText().catch(() => "")).trim());
+    await openAppInfo();
+    await page.locator(".row", { hasText: "Space saved on this device" }).getByRole("button", { name: "Reset" }).click();
+    check("App info: savings counter can be reset", (await page.locator(".saved-total").count()) === 0);
+    await page.locator("details.privacy summary").click();
+
     await page.locator('input[type="file"]').setInputFiles(small);
     await page.getByRole("button", { name: "Compress" }).waitFor({ timeout: 60_000 });
     await networkQuiet();
@@ -176,8 +223,31 @@ try {
     recording = false; // sample computed: anything after this is not part of the job
     const sampleNet = requestsDuringJob.filter((u) => !u.startsWith("blob:")); // blob: = in-memory images, not network
     check("sample: no network requests while computing", sampleNet.length === 0, sampleNet.join(", "));
+    const curtainOk = await page.locator(".curtain-stage img").evaluateAll((els) => els.length === 2 && els.every((e) => e.complete && e.naturalWidth > 0));
+    check("sample: swipe curtain is the default view, both pages rendered", curtainOk && (await page.getByRole("radio", { name: "Swipe" }).getAttribute("aria-checked")) === "true");
+    {
+      // The page fills the view by its own aspect ratio: no empty bands around it at Fit.
+      const fit = await page.evaluate(() => {
+        const v = document.querySelector(".curtain").getBoundingClientRect();
+        const st = document.querySelector(".curtain-stage").getBoundingClientRect();
+        return { fillsWidth: Math.abs(st.width - v.width) <= 2, fillsHeight: Math.abs(st.height - v.height) <= 2, inside: st.width <= v.width + 1 && st.height <= v.height + 1 };
+      });
+      check("sample: page fitted by aspect ratio", fit.inside && (fit.fillsWidth || fit.fillsHeight), JSON.stringify(fit));
+      const handle = page.getByRole("slider", { name: "Before and after divider" });
+      const startVal = Number(await handle.getAttribute("aria-valuenow"));
+      const hb = await handle.boundingBox();
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(hb.x + hb.width / 2 - 80, hb.y + hb.height / 2, { steps: 5 });
+      await page.mouse.up();
+      const endVal = Number(await handle.getAttribute("aria-valuenow"));
+      const clip = await page.locator(".curtain-original").evaluate((el) => el.style.clipPath);
+      check("sample: dragging the divider moves the before/after split", endVal < startVal - 5 && clip.includes("inset"), `${startVal} → ${endVal}, ${clip}`);
+    }
+    await page.getByRole("radio", { name: "Side by side" }).click();
     const imgsOk = await page.locator(".sample-scroll img").evaluateAll((els) => els.length === 2 && els.every((e) => e.complete && e.naturalWidth > 0));
-    check("sample: original and compressed page rendered side by side", imgsOk);
+    check("sample: side by side still available", imgsOk);
+    await page.getByRole("radio", { name: "Swipe" }).click();
     check("sample: measured size for this page", /Images on this page: .* → .*\(−\d/.test(await stats.innerText()), (await stats.innerText()).split("\n")[0]);
     const before = (await stats.innerText()).split("\n")[0];
     await page.locator(".chips").getByRole("radio", { name: "Compact", exact: true }).click();
@@ -186,9 +256,13 @@ try {
       return el && !document.querySelector(".sample-loading") && el.textContent && !el.textContent.startsWith(b);
     }, before.slice(0, 60), { timeout: 60_000 }).catch(() => {});
     check("sample: switching profile re-renders", (await stats.innerText()).split("\n")[0] !== before, (await stats.innerText()).split("\n")[0]);
+    const fitW = await page.locator(".curtain-stage").evaluate((el) => el.getBoundingClientRect().width);
     await page.getByRole("radio", { name: "2×" }).click();
-    const zoomed = await page.locator(".sample-scroll").first().evaluate((el) => el.scrollWidth > el.clientWidth * 1.5);
-    check("sample: zoom enlarges the page", zoomed);
+    const z = await page.locator(".curtain-scroll").evaluate((el) => ({
+      stageW: el.querySelector(".curtain-stage").getBoundingClientRect().width,
+      scrollable: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+    }));
+    check("sample: 2× doubles the fitted page and makes it scrollable", Math.abs(z.stageW - 2 * fitW) <= 3 && z.scrollable, `fit ${Math.round(fitW)} → ${Math.round(z.stageW)}`);
     if (shots) await page.screenshot({ path: join(shots, "8-sample.png") });
     await page.locator(".sample-header").getByRole("button", { name: "Done" }).click();
     check("sample: closing returns to settings, profile follows the sample", await page.getByRole("radio", { name: /Compact/ }).first().getAttribute("aria-checked") === "true");
@@ -240,7 +314,7 @@ try {
     check("share: service worker keeps the shared PDF on-device and redirects", sharedUrl === "opaqueredirect stored=true", sharedUrl);
     await page.goto(url + "?shared=1");
     await page.getByRole("button", { name: "Compress" }).waitFor({ timeout: 60_000 });
-    const docName = await page.locator(".row", { hasText: "File" }).first().innerText();
+    const docName = await page.locator(".doc-hero-name").innerText();
     check("share: app opens straight into analysis of the shared file", docName.includes("from-share-sheet.pdf"), docName.replace(/\s+/g, " "));
     check("share: address cleaned up", !page.url().includes("shared="), page.url());
     const leftover = await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith("pdfopt-share")));

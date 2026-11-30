@@ -17,6 +17,12 @@ No deadlines, no promises—just vibes.
 - [ ] **Per-page SSIM report** and page-by-page comparison in the results.
 - [ ] **Multiple PDFs at once** (batch).
 - [ ] **Custom app icon** (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#app-icon)).
+- [ ] **"Fit under X MB" auto-dialer**: target-size presets (5 MB / 10 MB / 25 MB) plus a custom slider; samples pages to pick the best quality and DPI that lands under the target.
+- [ ] **Artifact "X-Ray" in the sample preview**: a pixel-difference heatmap overlay to check that text stays sharp.
+- [ ] **One-tap "Scan Glow-Up"**: optional paper whitening and shadow cleanup on scan images, for cleaner scans and smaller files.
+- [ ] **"Privacy Nuke" toggle**: strip PDF author/creator/timestamps, JPEG EXIF/GPS metadata inside images, and incremental-save history.
+- [ ] **Instant size estimates on profile cards**: a quick background sample of a heavy page on load, to show an estimated output size per profile.
+- [ ] **Quick page surgery before compressing**: a thumbnail grid to delete blank or unwanted pages and rotate sideways scans.
 
 ## Ideas, not committed
 
@@ -29,6 +35,7 @@ No deadlines, no promises—just vibes.
 
 ## Done
 
+- **0.6.0**: visual polish: frosted top bar, compact document hero with storage bar, swipe before/after curtain in the sample preview, home glow + offline badge + on-device savings counter, gentle animations (off with Reduce Motion).
 - **0.5.0**: sample page preview (side by side, zoom, live profile switching); password-protected PDFs (password kept by default); Android share-to-app; diagnostics moved to Troubleshooting; live/preview offline caches no longer clash.
 - **0.4.1**: cleaner results screen (save first, verification and details tap-to-open); collapsible analysis sections.
 - **0.4.0**: Android-ready wording and install help; orange theme; updates in a collapsed "App info & updates" section with an "Update ready" badge (no popup); preview app (blue-gray) and roadmap.

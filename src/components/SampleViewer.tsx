@@ -5,7 +5,8 @@ import { optionsFor, PROFILES, PROFILE_ORDER } from "../engine/profiles";
 import type { ProfileId, SampleResult } from "../engine/types";
 import { formatBytes, formatMs, percent } from "../format";
 
-type Mode = "side" | "original" | "compressed";
+type Mode = "swipe" | "side" | "original" | "compressed";
+const MODE_LABEL: Record<Mode, string> = { swipe: "Swipe", side: "Side by side", original: "Original", compressed: "Compressed" };
 const ZOOMS = [1, 2, 4] as const;
 
 /**
@@ -35,11 +36,33 @@ export function SampleViewer({
   const [urls, setUrls] = useState<{ original: string; compressed: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>("side");
+  const [mode, setMode] = useState<Mode>("swipe");
   const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(1);
   const left = useRef<HTMLDivElement>(null);
   const right = useRef<HTMLDivElement>(null);
   const syncing = useRef(false);
+  // Size of the viewing area, to fit the page by its real aspect ratio (no empty white bands).
+  const viewRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el) return;
+    const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  // Swipe curtain: divider position as a fraction of the visible width, and the scroll offset.
+  const [split, setSplit] = useState(0.5);
+  const [scrollLeft, setScrollLeft] = useState(0);
+  const curtainRef = useRef<HTMLDivElement>(null);
+  const curtainScroll = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,12 +121,86 @@ export function SampleViewer({
     requestAnimationFrame(() => (syncing.current = false));
   };
 
-  const pane = (which: "original" | "compressed", ref: React.RefObject<HTMLDivElement | null>, other: React.RefObject<HTMLDivElement | null>) => (
-    <div className="sample-pane">
-      <div className="sample-label">{which === "original" ? "Original" : "Compressed"}</div>
-      <div className="sample-scroll" ref={ref} onScroll={() => sync(ref.current, other.current)}>
-        {urls && <img src={urls[which]} alt={`${which} page`} style={{ width: `${zoom * 100}%` }} draggable={false} />}
+  const aspect = result ? result.original.width / Math.max(1, result.original.height) : 0.77;
+  /** Page width that fits a pane of the given size at "Fit", scaled by the zoom level. */
+  const fitWidth = (paneW: number, paneH: number) => Math.max(1, Math.floor(Math.min(paneW, paneH * aspect))) * zoom;
+
+  const pane = (which: "original" | "compressed", ref: React.RefObject<HTMLDivElement | null>, other: React.RefObject<HTMLDivElement | null>) => {
+    const panes = mode === "side" ? 2 : 1;
+    const paneW = (box.w - (panes - 1) * 6) / panes;
+    const width = fitWidth(paneW, box.h - 24);
+    return (
+      <div className="sample-pane">
+        <div className="sample-label">{which === "original" ? "Original" : "Compressed"}</div>
+        <div className="sample-scroll" ref={ref} onScroll={() => sync(ref.current, other.current)}>
+          {urls && <img src={urls[which]} alt={`${which} page`} style={{ width: `${width}px` }} draggable={false} />}
+        </div>
       </div>
+    );
+  };
+
+  // Swipe: the compressed page underneath, the original on top, clipped at the divider.
+  const stageW = fitWidth(box.w, box.h);
+  const stageOffset = Math.max(0, (box.w - stageW) / 2); // page centred when narrower than the view
+  const clipPx = split * box.w - stageOffset + scrollLeft; // divider position on the page
+  const clipPct = Math.max(0, Math.min(100, (clipPx / stageW) * 100));
+  const moveSplit = (clientX: number) => {
+    const rect = curtainRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return;
+    const lo = stageOffset / rect.width;
+    const hi = (stageOffset + Math.min(stageW, rect.width)) / rect.width;
+    setSplit(Math.max(lo, Math.min(hi, (clientX - rect.left) / rect.width)));
+  };
+  const dragProps = {
+    onPointerDown: (e: React.PointerEvent) => {
+      dragging.current = true;
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      moveSplit(e.clientX);
+    },
+    onPointerMove: (e: React.PointerEvent) => dragging.current && moveSplit(e.clientX),
+    onPointerUp: () => (dragging.current = false),
+    onPointerCancel: () => (dragging.current = false),
+  };
+  const curtain = (
+    <div className="curtain" ref={curtainRef}>
+      <div className="curtain-scroll" ref={curtainScroll} onScroll={(e) => setScrollLeft((e.target as HTMLDivElement).scrollLeft)}>
+        <div className="curtain-stage" style={{ width: `${stageW}px`, height: `${Math.round(stageW / aspect)}px` }}>
+          {urls && (
+            <>
+              <img src={urls.compressed} alt="compressed page" draggable={false} />
+              <img
+                className="curtain-original"
+                src={urls.original}
+                alt="original page"
+                draggable={false}
+                style={{ clipPath: `inset(0 ${100 - clipPct}% 0 0)` }}
+              />
+            </>
+          )}
+        </div>
+      </div>
+      {/* At Fit the whole page is a drag surface; zoomed in, only the handle drags so the page can still be panned. */}
+      {zoom === 1 && <div className="curtain-drag-surface" {...dragProps} aria-hidden="true" />}
+      <div
+        className="curtain-handle"
+        style={{ left: `${split * 100}%` }}
+        role="slider"
+        aria-label="Before and after divider"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(clipPct)}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") setSplit((v) => Math.max(0, v - 0.05));
+          if (e.key === "ArrowRight") setSplit((v) => Math.min(1, v + 0.05));
+        }}
+        {...dragProps}
+      >
+        <span className="curtain-line" />
+        <span className="curtain-knob">‹ ›</span>
+      </div>
+      <span className="curtain-tag left">Original</span>
+      <span className="curtain-tag right">Compressed</span>
     </div>
   );
 
@@ -129,9 +226,9 @@ export function SampleViewer({
 
       <div className="sample-controls">
         <div className="segmented" role="radiogroup" aria-label="View">
-          {(["side", "original", "compressed"] as Mode[]).map((m) => (
+          {(["swipe", "side", "original", "compressed"] as Mode[]).map((m) => (
             <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
-              {m === "side" ? "Side by side" : m === "original" ? "Original" : "Compressed"}
+              {MODE_LABEL[m]}
             </button>
           ))}
         </div>
@@ -144,11 +241,12 @@ export function SampleViewer({
         </div>
       </div>
 
-      <div className={`sample-view ${mode}`} aria-busy={loading}>
+      <div className={`sample-view ${mode}`} aria-busy={loading} ref={viewRef}>
         {loading && <div className="sample-loading">Compressing this page…</div>}
         {error && <div className="notice notice-error">{error}</div>}
-        {!error && mode !== "compressed" && pane("original", left, right)}
-        {!error && mode !== "original" && pane("compressed", right, left)}
+        {!error && mode === "swipe" && curtain}
+        {!error && (mode === "side" || mode === "original") && pane("original", left, right)}
+        {!error && (mode === "side" || mode === "compressed") && pane("compressed", right, left)}
       </div>
 
       {result && !error && (

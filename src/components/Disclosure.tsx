@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /** Collapsible section: a title row with a short summary on the right. */
-export function Disclosure({ title, summary, open, children, tone }: { title: string; summary?: ReactNode; open?: boolean; children: ReactNode; tone?: "ok" | "bad" }) {
+export function Disclosure({ title, summary, open, children, tone }: { title: string; summary?: ReactNode; open?: boolean; children: ReactNode; tone?: "ok" | "bad" | "warn" }) {
   return (
     <details className="disclosure" open={open}>
       <summary>

@@ -28,12 +28,14 @@ export function ProcessingView({
   mode,
   startedAt,
   onCancel,
+  icon,
 }: {
   title: string;
   progress: ProgressEvent | null;
   mode: "analyze" | "optimize";
   startedAt: number;
   onCancel: () => void;
+  icon?: string;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -43,9 +45,14 @@ export function ProcessingView({
   const { label, fraction } = describe(progress, mode);
   return (
     <div className="processing" aria-live="polite">
+      {icon && (
+        <div className="squish" aria-hidden="true">
+          <img src={icon} alt="" width={72} height={72} />
+        </div>
+      )}
       <h2 className="processing-title">{title}</h2>
       <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}>
-        <div className="progress-fill" style={{ width: `${Math.max(2, fraction * 100)}%` }} />
+        <div className="progress-fill shimmer" style={{ width: `${Math.max(2, fraction * 100)}%` }} />
       </div>
       <p className="processing-label">{label}</p>
       <p className="processing-time">{formatMs(Math.max(0, now - startedAt))}</p>

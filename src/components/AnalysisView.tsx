@@ -1,6 +1,7 @@
 import { Disclosure } from "./Disclosure";
 import type { AnalysisReport, ImageInfo } from "../engine/types";
 import { formatBytes, paperName, percent } from "../format";
+import { composition } from "../composition";
 
 function Row({ label, value, est }: { label: string; value: React.ReactNode; est?: boolean }) {
   return (
@@ -67,80 +68,108 @@ export function AnalysisView({ report: r, fileName }: { report: AnalysisReport; 
   const annots = Object.entries(f.annotations);
   const scanned = r.pages.filter((p) => p.scanned).length;
   const rotated = r.pages.filter((p) => p.rotation !== 0).length;
+  const segments = composition(r);
+  const important = f.signatureFields > 0 || (f.encrypted && !f.needsPassword) || f.javascript;
   return (
     <>
-      <h2 className="section-title">Document</h2>
-      <div className="group">
-        <Row label="File" value={<span className="ellipsis">{fileName}</span>} />
-        <Row label="Size" value={formatBytes(r.fileBytes)} />
-        <Row label="Pages" value={r.pageCount} />
-        <Row label="Page size" value={pageSummary(r)} />
-        {rotated > 0 && <Row label="Rotated pages" value={rotated} />}
-        <Row label="Scanned pages" value={`${scanned} of ${r.pageCount}`} />
-        <Row label="PDF version" value={r.pdfVersion} />
-      </div>
+      <section className="doc-hero" aria-label="Document">
+        <div className="doc-hero-name ellipsis" title={fileName}>
+          {fileName}
+        </div>
+        <div className="doc-hero-stats">
+          <span className="doc-hero-size">{formatBytes(r.fileBytes)}</span>
+          <span className="doc-hero-meta">
+            {r.pageCount} page{r.pageCount === 1 ? "" : "s"}
+            {r.images.length ? ` · ${r.images.length} image${r.images.length === 1 ? "" : "s"}` : ""}
+          </span>
+        </div>
+        <div className="storage-bar" role="img" aria-label={segments.map((g) => `${g.label} ${percent(g.fraction, 0)}`).join(", ")}>
+          {segments.map((g) => (
+            <span key={g.key} className={`seg seg-${g.key}`} style={{ width: `${Math.max(g.fraction * 100, 1.5)}%` }} />
+          ))}
+        </div>
+        <ul className="storage-legend">
+          {segments.map((g) => (
+            <li key={g.key}>
+              <span className={`dot seg-${g.key}`} aria-hidden="true" />
+              {g.label} <span className="legend-pct">{g.fraction > 0 && g.fraction < 0.005 ? "<1%" : percent(g.fraction, 0)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className="disclosures">
-      <Disclosure title="Images" summary={r.images.length ? `${r.images.length} · ${im.classes}` : "none"}>
-      <div className="group">
-        <Row label="Embedded images" value={r.images.length} />
-        {r.images.length > 0 && (
-          <>
-            <Row label="Share of file" value={`${formatBytes(r.imageBytes)} (${percent(r.imageBytes / r.fileBytes, 0)})`} />
-            <Row label="Type" value={im.classes} />
-            <Row label="Encoding" value={im.formats} />
-            <Row label="Pixel size" value={im.dims} />
-            {im.oversized ? (
-              <>
-                <Row label="Resolution on page" value={`${im.dpi} DPI`} est />
-                <Row label="At Letter size" value={`${im.effDpi} DPI`} est />
-              </>
-            ) : (
-              <Row label="Resolution" value={`${im.dpi} DPI`} est />
-            )}
-            {im.jpegQ !== "n/a" && <Row label="JPEG quality" value={im.jpegQ} est />}
-            {im.chroma && <Row label="Colour sampling" value={im.chroma} />}
-          </>
+        {r.warnings.length > 0 && (
+          <Disclosure
+            title="Before you compress"
+            summary={`${r.warnings.length} note${r.warnings.length === 1 ? "" : "s"}`}
+            tone="warn"
+            open={important}
+          >
+            <ul className="warn-list">
+              {r.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          </Disclosure>
         )}
-      </div>
 
-      </Disclosure>
+        <Disclosure title="Document details" summary={`${pageSummary(r)} · ${r.totalTextChars > 0 ? "searchable" : "image only"}`}>
+          <h3 className="sub-title">Document</h3>
+          <div className="group">
+            <Row label="Page size" value={pageSummary(r)} />
+            {rotated > 0 && <Row label="Rotated pages" value={rotated} />}
+            <Row label="Scanned pages" value={`${scanned} of ${r.pageCount}`} />
+            <Row label="PDF version" value={r.pdfVersion} />
+          </div>
 
-      <Disclosure title="Text & features" summary={r.totalTextChars > 0 ? "searchable" : "image only"}>
-      <div className="group">
-        <Row
-          label="Searchable text"
-          value={r.totalTextChars > 0 ? `Yes, on ${r.pagesWithText} of ${r.pageCount} pages` : "No (image only)"}
-        />
-        <Row label="Bookmarks" value={f.outlineItems || "None"} />
-        <Row label="Links" value={f.links || "None"} />
-        <Row label="Annotations" value={annots.length ? annots.map(([t, n]) => `${n} ${t}`).join(", ") : "None"} />
-        <Row label="Form fields" value={f.formFields || "None"} />
-        {f.signatureFields > 0 && <Row label="Signature fields" value={f.signatureFields} />}
-        <Row label="Encryption" value={f.encrypted ? "Yes (no open password)" : "None"} />
-        {f.embeddedFiles > 0 && <Row label="Attachments" value={f.embeddedFiles} />}
-        {f.javascript && <Row label="JavaScript" value="Present" />}
-        {f.optionalContent && <Row label="Layers" value="Present" />}
-        {f.tagged && <Row label="Tagged (accessibility)" value="Yes" />}
-        {f.pdfaPart && <Row label="PDF/A" value={`Part ${f.pdfaPart}`} />}
-      </div>
-      <p className="footnote">
-        "est." values are estimated from how images are drawn and encoded. Everything else is read directly from the
-        file. All of the features above are kept unchanged by compression and checked afterwards.
-      </p>
-      </Disclosure>
-      </div>
+          <h3 className="sub-title">Images</h3>
+          <div className="group">
+            <Row label="Embedded images" value={r.images.length} />
+            {r.images.length > 0 && (
+              <>
+                <Row label="Share of file" value={`${formatBytes(r.imageBytes)} (${percent(r.imageBytes / r.fileBytes, 0)})`} />
+                <Row label="Type" value={im.classes} />
+                <Row label="Encoding" value={im.formats} />
+                <Row label="Pixel size" value={im.dims} />
+                {im.oversized ? (
+                  <>
+                    <Row label="Resolution on page" value={`${im.dpi} DPI`} est />
+                    <Row label="At Letter size" value={`${im.effDpi} DPI`} est />
+                  </>
+                ) : (
+                  <Row label="Resolution" value={`${im.dpi} DPI`} est />
+                )}
+                {im.jpegQ !== "n/a" && <Row label="JPEG quality" value={im.jpegQ} est />}
+                {im.chroma && <Row label="Colour sampling" value={im.chroma} />}
+              </>
+            )}
+          </div>
 
-      {r.warnings.length > 0 && (
-        <div className="notice notice-warn" role="note">
-          <strong>Before you compress</strong>
-          <ul>
-            {r.warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+          <h3 className="sub-title">Text &amp; features</h3>
+          <div className="group">
+            <Row
+              label="Searchable text"
+              value={r.totalTextChars > 0 ? `Yes, on ${r.pagesWithText} of ${r.pageCount} pages` : "No (image only)"}
+            />
+            <Row label="Bookmarks" value={f.outlineItems || "None"} />
+            <Row label="Links" value={f.links || "None"} />
+            <Row label="Annotations" value={annots.length ? annots.map(([t, n]) => `${n} ${t}`).join(", ") : "None"} />
+            <Row label="Form fields" value={f.formFields || "None"} />
+            {f.signatureFields > 0 && <Row label="Signature fields" value={f.signatureFields} />}
+            <Row label="Encryption" value={f.needsPassword ? "Password-protected (unlocked)" : f.encrypted ? "Yes (no open password)" : "None"} />
+            {f.embeddedFiles > 0 && <Row label="Attachments" value={f.embeddedFiles} />}
+            {f.javascript && <Row label="JavaScript" value="Present" />}
+            {f.optionalContent && <Row label="Layers" value="Present" />}
+            {f.tagged && <Row label="Tagged (accessibility)" value="Yes" />}
+            {f.pdfaPart && <Row label="PDF/A" value={`Part ${f.pdfaPart}`} />}
+          </div>
+          <p className="footnote">
+            "est." values are estimated from how images are drawn and encoded. Everything else is read directly from
+            the file. All of the features above are kept unchanged by compression and checked afterwards.
+          </p>
+        </Disclosure>
+      </div>
     </>
   );
 }
