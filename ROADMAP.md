@@ -9,13 +9,6 @@ on the `next` branch and tried in the preview app before release (see
 Slowly working on the coolest shit. 
 No deadlines, no promises—just vibes. 
 
-**Visual Polish & UX** (built and tested on `next`; try it in the preview app):
-- [x] Frosted sticky top bar that respects the iPhone status bar, and a soft fade above the sticky **Compress** bar.
-- [x] Compact document hero (name, size, pages) with a colour-coded storage bar showing what the file is made of; all detailed rows moved into one **Document details** drawer so the profiles sit above the fold.
-- [x] Sample preview opens in a full-width **Swipe** before/after curtain with a draggable handle; Side by side / Original / Compressed still available; pages fitted by their real aspect ratio (no empty white bands); Fit/2×/4× zoom kept.
-- [x] Home screen: soft glow behind the icon, a "100% Offline · On-Device" badge, and an on-device "space saved" counter (resettable in App info).
-- [x] Gentle processing animation and a quick count-down of the final size with a pop-in percentage badge; all motion turns off with Reduce Motion.
-
 ## Planned
 
 - [ ] **Custom settings**: JPEG quality, maximum DPI, grayscale and black-and-white options, with sensible defaults.
@@ -42,6 +35,7 @@ No deadlines, no promises—just vibes.
 
 ## Done
 
+- **0.6.0**: visual polish: frosted top bar, compact document hero with storage bar, swipe before/after curtain in the sample preview, home glow + offline badge + on-device savings counter, gentle animations (off with Reduce Motion).
 - **0.5.0**: sample page preview (side by side, zoom, live profile switching); password-protected PDFs (password kept by default); Android share-to-app; diagnostics moved to Troubleshooting; live/preview offline caches no longer clash.
 - **0.4.1**: cleaner results screen (save first, verification and details tap-to-open); collapsible analysis sections.
 - **0.4.0**: Android-ready wording and install help; orange theme; updates in a collapsed "App info & updates" section with an "Update ready" badge (no popup); preview app (blue-gray) and roadmap.

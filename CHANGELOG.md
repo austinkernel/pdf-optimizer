@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0: visual polish
 ### Added
 - **Frosted sticky top bar** (blur + translucent background, safe-area
   padding), so scrolled content never sits behind the status bar.
